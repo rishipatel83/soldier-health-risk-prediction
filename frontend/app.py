@@ -1,10 +1,11 @@
 """Minimal Flask frontend for the Soldier Health Risk Prediction System."""
 
 from pathlib import Path
+import os
 import joblib
 import numpy as np
 import pandas as pd
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request, send_from_directory
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -28,7 +29,7 @@ REFERENCE_SAMPLES = [
         "tag": "Normal",
         "source": "Baseline Reference",
         "note": "Healthy resting/steady patrol vitals in mild weather.",
-        "values": {
+        "readings": {
             "heart_rate": 76, "spo2": 98, "resp_rate": 15,
             "core_temp": 36.9, "ambient_temp": 25, "humidity": 45, "altitude_m": 400,
         },
@@ -38,7 +39,7 @@ REFERENCE_SAMPLES = [
         "tag": "Normal",
         "source": "Real BIDMC Vitals",
         "note": "Real hospital vital pattern paired with mild patrol context.",
-        "values": {
+        "readings": {
             "heart_rate": 86, "spo2": 97, "resp_rate": 18,
             "core_temp": 37.1, "ambient_temp": 27, "humidity": 50, "altitude_m": 650,
         },
@@ -48,7 +49,7 @@ REFERENCE_SAMPLES = [
         "tag": "Moderate_Risk",
         "source": "Field Stress Reference",
         "note": "Elevated heart rate and core temp during afternoon march.",
-        "values": {
+        "readings": {
             "heart_rate": 122, "spo2": 93, "resp_rate": 24,
             "core_temp": 38.1, "ambient_temp": 36, "humidity": 62, "altitude_m": 2100,
         },
@@ -58,7 +59,7 @@ REFERENCE_SAMPLES = [
         "tag": "Moderate_Risk",
         "source": "Field Stress Reference",
         "note": "Mild oxygen drop and faster breathing at 2,900 m elevation.",
-        "values": {
+        "readings": {
             "heart_rate": 115, "spo2": 91, "resp_rate": 25,
             "core_temp": 37.8, "ambient_temp": 29, "humidity": 40, "altitude_m": 2900,
         },
@@ -68,7 +69,7 @@ REFERENCE_SAMPLES = [
         "tag": "High_Risk",
         "source": "Emergency Reference",
         "note": "Severe hyperthermia (39.5 °C), tachycardia, and oxygen drop in desert heat.",
-        "values": {
+        "readings": {
             "heart_rate": 164, "spo2": 88, "resp_rate": 33,
             "core_temp": 39.5, "ambient_temp": 45, "humidity": 70, "altitude_m": 2200,
         },
@@ -78,7 +79,7 @@ REFERENCE_SAMPLES = [
         "tag": "High_Risk",
         "source": "Emergency Reference",
         "note": "Critical SpO2 drop (<88%) paired with high cardiovascular strain.",
-        "values": {
+        "readings": {
             "heart_rate": 155, "spo2": 85, "resp_rate": 34,
             "core_temp": 38.9, "ambient_temp": 38, "humidity": 55, "altitude_m": 4100,
         },
@@ -162,6 +163,22 @@ def index():
     )
 
 
+ALLOWED_PLOTS = {
+    "plot1_feature_distributions.png",
+    "plot2_confusion_matrix.png",
+    "plot3_feature_importance.png",
+    "plot4_mission_timeline.png",
+    "plot5_first_alert_zoom.png",
+}
+
+
+@app.route("/plots/<path:filename>")
+def serve_plot(filename):
+    if filename not in ALLOWED_PLOTS or not (BASE_DIR / filename).exists():
+        abort(404)
+    return send_from_directory(str(BASE_DIR), filename)
+
+
 @app.route("/api/predict", methods=["POST"])
 def predict():
     data = request.get_json(force=True) or {}
@@ -199,5 +216,6 @@ def predict():
 
 
 if __name__ == "__main__":
-    print("Starting Soldier Health Risk Frontend at http://127.0.0.1:5000")
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    port = int(os.environ.get("PORT", 5000))
+    print(f"Starting Soldier Health Risk Frontend at http://127.0.0.1:{port}")
+    app.run(host="127.0.0.1", port=port, debug=False)
